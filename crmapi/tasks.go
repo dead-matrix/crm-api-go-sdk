@@ -128,17 +128,11 @@ func (c *Client) TasksInfo(ctx context.Context, userID int64, botID int64, taskT
 		"task_id":   fmt.Sprintf("%d", taskID),
 	}
 
-	var raw struct {
-		Text string `json:"text"`
-	}
-
-	if err := c.get(ctx, "/api/tasks/info", query, true, &raw); err != nil {
+	var result TaskInfoResult
+	if err := c.get(ctx, "/api/tasks/info", query, true, &result); err != nil {
 		return nil, err
 	}
-
-	return &TaskInfoResult{
-		Text: raw.Text,
-	}, nil
+	return &result, nil
 }
 
 func (c *Client) TasksLog(ctx context.Context, userID int64, taskType string, taskID int64, botID int64) (*TaskLogResult, error) {

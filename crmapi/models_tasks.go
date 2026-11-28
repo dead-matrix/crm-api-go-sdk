@@ -7,7 +7,9 @@ type TaskListItem struct {
 }
 
 type TaskInfoResult struct {
-	Text string `json:"text"`
+	Text            string   `json:"text"`
+	AccountIDs      []int64  `json:"account_ids,omitempty"`
+	AccountSessions []string `json:"account_sessions,omitempty"`
 }
 
 type TaskLogResult struct {

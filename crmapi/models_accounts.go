@@ -70,6 +70,20 @@ type ProfileStatistics struct {
 	AiBalances map[string]int64 `json:"ai_balances,omitempty"`
 	// Разбивка баланса функции: остаток базовых пакетов подписки vs докупленных.
 	AiBalancesDetail map[string]AiBalanceDetail `json:"ai_balances_detail,omitempty"`
+	// nil означает, что источник счётчиков недоступен или CRM ещё не отдаёт поле.
+	DmMailing  *DmMailingStatistics  `json:"dm_mailing,omitempty"`
+	TraffTrust *TraffTrustStatistics `json:"trafftrust,omitempty"`
+}
+
+type DmMailingStatistics struct {
+	SentToday int64 `json:"sent_today"`
+	SentTotal int64 `json:"sent_total"`
+}
+
+type TraffTrustStatistics struct {
+	Accounts int64 `json:"accounts"`
+	Steps    int64 `json:"steps"`
+	Errors   int64 `json:"errors"`
 }
 
 type AiBalanceDetail struct {

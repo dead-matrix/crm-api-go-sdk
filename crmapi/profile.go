@@ -45,6 +45,8 @@ func (c *Client) ProfileStatistics(ctx context.Context, userID int64) (*ProfileS
 		// Балансы токенов новой системы по функциям (леджер).
 		AiBalances       map[string]int64           `json:"ai_balances"`
 		AiBalancesDetail map[string]AiBalanceDetail `json:"ai_balances_detail"`
+		DmMailing        *DmMailingStatistics       `json:"dm_mailing"`
+		TraffTrust       *TraffTrustStatistics      `json:"trafftrust"`
 	}
 
 	if err := c.get(ctx, "/api/profile/statistics", query, true, &raw); err != nil {
@@ -78,6 +80,8 @@ func (c *Client) ProfileStatistics(ctx context.Context, userID int64) (*ProfileS
 		Quota:             raw.Quota,
 		AiBalances:        raw.AiBalances,
 		AiBalancesDetail:  raw.AiBalancesDetail,
+		DmMailing:         raw.DmMailing,
+		TraffTrust:        raw.TraffTrust,
 	}, nil
 }
 
