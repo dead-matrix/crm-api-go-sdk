@@ -82,6 +82,10 @@ type GetUserResult struct {
 	FullName *string `json:"full_name,omitempty"`
 	Username *string `json:"username,omitempty"`
 	Status   *string `json:"status,omitempty"`
+	// Timezone - часовой пояс человека (имя IANA, например "Asia/Novosibirsk").
+	// nil, если CRM пояс не знает или ключ не присылает (старая CRM). SDK имя не
+	// проверяет: неизвестный пояс отбрасывает потребитель.
+	Timezone *string `json:"timezone,omitempty"`
 	// HasActiveSubscription / Frozen - сводные признаки подписки по всем ботам
 	// (тот же предикат CRM, что у SubscriptionState); BotsInfo - детализация.
 	HasActiveSubscription bool          `json:"has_active_subscription"`

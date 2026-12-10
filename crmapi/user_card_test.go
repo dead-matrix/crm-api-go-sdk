@@ -207,3 +207,39 @@ func TestGetUser_AccountAccessWithNonBooleanValues(t *testing.T) {
 		}
 	}
 }
+
+// Пояс человека: имя IANA доходит как есть, null, пустая строка и отсутствие
+// ключа (CRM до П-219) дают nil.
+func TestGetUser_Timezone(t *testing.T) {
+	cases := []struct {
+		name  string
+		field string
+		want  *string
+	}{
+		{name: "iana", field: `"timezone":"Asia/Novosibirsk",`, want: ptrTo("Asia/Novosibirsk")},
+		{name: "padded", field: `"timezone":" Europe/Moscow ",`, want: ptrTo("Europe/Moscow")},
+		{name: "null", field: `"timezone":null,`},
+		{name: "empty", field: `"timezone":"  ",`},
+		{name: "absent", field: ``},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := newCRMTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+				wantRequest(t, r, http.MethodGet, "/api/users/42")
+				writeSuccess(w, `{"user_id":42,`+tc.field+`"has_active_subscription":false,"frozen":false,"bots_info":[]}`)
+			})
+
+			client := mustNewClient(t, server.URL, server.Client())
+			user, err := client.GetUser(context.Background(), 42)
+			if err != nil {
+				t.Fatalf("GetUser error: %v", err)
+			}
+			switch {
+			case tc.want == nil && user.Timezone != nil:
+				t.Fatalf("Timezone = %q, want nil", *user.Timezone)
+			case tc.want != nil && (user.Timezone == nil || *user.Timezone != *tc.want):
+				t.Fatalf("Timezone = %v, want %q", user.Timezone, *tc.want)
+			}
+		})
+	}
+}

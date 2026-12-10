@@ -3,6 +3,7 @@ package crmapi
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/dead-matrix/crm-api-go-sdk/crmapi/internal/utils"
@@ -167,6 +168,7 @@ func (c *Client) GetUser(ctx context.Context, userID int64) (*GetUserResult, err
 		Status    *string `json:"status"`
 		HasActive bool    `json:"has_active_subscription"`
 		Frozen    bool    `json:"frozen"`
+		Timezone  *string `json:"timezone"`
 		Buyer     *struct {
 			BuyerID     int64   `json:"buyer_id"`
 			Email       *string `json:"email"`
@@ -286,6 +288,7 @@ func (c *Client) GetUser(ctx context.Context, userID int64) (*GetUserResult, err
 		FullName: raw.FullName,
 		Username: raw.Username,
 		Status:   raw.Status,
+		Timezone: nonEmptyTrimmed(raw.Timezone),
 
 		HasActiveSubscription: raw.HasActive,
 		Frozen:                raw.Frozen,
@@ -293,6 +296,18 @@ func (c *Client) GetUser(ctx context.Context, userID int64) (*GetUserResult, err
 		Buyer:                 buyer,
 		Accounts:              accounts,
 	}, nil
+}
+
+// nonEmptyTrimmed возвращает nil для отсутствующей, null или пустой строки.
+func nonEmptyTrimmed(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
 }
 
 // accessFlags приводит access аккаунта к набору фич {ключ: живая ли}. Штатно
