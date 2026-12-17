@@ -215,3 +215,35 @@ func TestManageAccess_ValidationWithoutHTTP(t *testing.T) {
 		}
 	}
 }
+
+// Повтор по ключу CRM помечает replayed=true; старая CRM без ключа даёт false.
+func TestAddAccess_Replayed(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		resp string
+		want bool
+	}{
+		{"replayed", `{"created":true,"replayed":true,"id":7,"user_id":5,"bot_id":1,"action":"revoke"}`, true},
+		{"first", `{"created":true,"replayed":false,"id":7,"user_id":5,"bot_id":1,"action":"revoke"}`, false},
+		{"old crm", `{"created":true,"id":7,"user_id":5,"bot_id":1,"action":"revoke"}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := newCRMTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+				writeSuccess(w, tc.resp)
+			})
+			client := mustNewClient(t, server.URL, server.Client())
+			res, err := client.AddAccess(context.Background(), AddAccessInput{
+				UserID: 5,
+				BotID:  1,
+				Action: ActionRemove,
+				Access: map[string]bool{"cabinet.pro": true},
+			})
+			if err != nil {
+				t.Fatalf("AddAccess error: %v", err)
+			}
+			if res.Replayed != tc.want {
+				t.Fatalf("Replayed = %v, want %v", res.Replayed, tc.want)
+			}
+		})
+	}
+}

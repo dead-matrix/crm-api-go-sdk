@@ -24,6 +24,7 @@ func (c *Client) AddAccess(ctx context.Context, input AddAccessInput) (*AddAcces
 
 	var raw struct {
 		Created    bool    `json:"created"`
+		Replayed   bool    `json:"replayed"`
 		ID         *int64  `json:"id"`
 		AccountID  *int64  `json:"account_id"`
 		UserID     int64   `json:"user_id"`
@@ -49,6 +50,7 @@ func (c *Client) AddAccess(ctx context.Context, input AddAccessInput) (*AddAcces
 
 	return &AddAccessResult{
 		Created:    raw.Created,
+		Replayed:   raw.Replayed,
 		ID:         raw.ID,
 		AccountID:  raw.AccountID,
 		UserID:     raw.UserID,

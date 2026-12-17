@@ -215,8 +215,12 @@ type UpdateUserResult struct {
 // AccountID - аккаунт, в который записана строка доступа: по нему видно, какой
 // аккаунт CRM выбрала основным, когда вызов шёл только по UserID. nil у старой
 // CRM без этого ключа. UserID равен нулю, если вызов шёл только по AccountID.
+//
+// Replayed - ответ отдан повтором (тот же IdempotencyKey или автодедуп CRM):
+// строку записал первый вызов, второго изменения не было. false у старой CRM.
 type AddAccessResult struct {
 	Created    bool       `json:"created"`
+	Replayed   bool       `json:"replayed"`
 	ID         *int64     `json:"id,omitempty"`
 	AccountID  *int64     `json:"account_id,omitempty"`
 	UserID     int64      `json:"user_id"`
