@@ -4,6 +4,9 @@ type TaskListItem struct {
 	ID   int64  `json:"id"`
 	Text string `json:"text"`
 	Hide bool   `json:"hide"`
+	// State: состояние задачи от CRM (running, succeeded, paused, stopped, failed, unknown).
+	// Пусто, если CRM старой версии и поле не прислала.
+	State string `json:"state,omitempty"`
 }
 
 type TaskInfoResult struct {
