@@ -244,12 +244,15 @@ type AccessAITokens struct {
 	Message  string `json:"message"`
 }
 
-// ExtendAccessResult - результат ExtendUserAccess и ExtendUserAccessForAccount.
+// ExtendAccessResult - результат ExtendAccess, ExtendUserAccess и
+// ExtendUserAccessForAccount.
 // AccountID - аккаунт, чей доступ продлён (nil у старой CRM без этого ключа).
+// AITokens - судьба остатка ИИ-токенов, nil у CRM без этого поля.
 type ExtendAccessResult struct {
-	UserID    int64      `json:"user_id"`
-	AccountID *int64     `json:"account_id,omitempty"`
-	AccessEnd *time.Time `json:"access_end,omitempty"`
+	UserID    int64            `json:"user_id"`
+	AccountID *int64           `json:"account_id,omitempty"`
+	AccessEnd *time.Time       `json:"access_end,omitempty"`
+	AITokens  []AccessAITokens `json:"ai_tokens,omitempty"`
 }
 
 type ExtendAILimitResult struct {

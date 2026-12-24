@@ -116,3 +116,34 @@ func (in AddAccessInput) normalized() AddAccessInput {
 	in.Action = ActionType(strings.ToLower(strings.TrimSpace(string(in.Action))))
 	return in
 }
+
+// ExtendAccessInput - продление доступа на Days дней.
+type ExtendAccessInput struct {
+	UserID int64
+	BotID  int64
+	Days   int64
+	// AccountID - аккаунт человека; nil - основной.
+	AccountID *int64
+	// IdempotencyKey - ключ повтора (до 64 символов). CRM помнит его без срока,
+	// но не сверяет дни: другое число дней требует другого ключа.
+	IdempotencyKey *string
+}
+
+func (in ExtendAccessInput) validate() error {
+	if in.AccountID != nil && *in.AccountID <= 0 {
+		return &ValidationError{Message: "account_id must be a positive integer"}
+	}
+	if in.UserID <= 0 {
+		return &ValidationError{Message: "user_id must be a positive integer"}
+	}
+	if in.BotID <= 0 {
+		return &ValidationError{Message: "bot_id must be a positive integer"}
+	}
+	if in.Days <= 0 {
+		return &ValidationError{Message: "days must be a positive integer"}
+	}
+	if in.IdempotencyKey != nil && utf8.RuneCountInString(*in.IdempotencyKey) > accessIdempotencyKeyMaxLen {
+		return &ValidationError{Message: "idempotency_key must be at most 64 characters"}
+	}
+	return nil
+}

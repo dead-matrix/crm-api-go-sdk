@@ -468,7 +468,7 @@ func (c *Client) GetUserAccount(ctx context.Context, userID, accountID int64) (*
 // ExtendUserAccess продлевает доступ основного аккаунта человека на days дней
 // (POST /api/users/{user_id}/access/extend).
 func (c *Client) ExtendUserAccess(ctx context.Context, userID int64, botID int64, days int64) (*ExtendAccessResult, error) {
-	return c.extendUserAccess(ctx, userID, botID, days, nil)
+	return c.ExtendAccess(ctx, ExtendAccessInput{UserID: userID, BotID: botID, Days: days})
 }
 
 // ExtendUserAccessForAccount продлевает доступ конкретного аккаунта человека.
@@ -476,42 +476,40 @@ func (c *Client) ExtendUserAccess(ctx context.Context, userID int64, botID int64
 // только основной. Человек обязан состоять в аккаунте, иначе вернётся
 // *APIError с кодом not_found (404).
 func (c *Client) ExtendUserAccessForAccount(ctx context.Context, userID, botID, days, accountID int64) (*ExtendAccessResult, error) {
-	if accountID <= 0 {
-		return nil, &ValidationError{Message: "account_id must be a positive integer"}
-	}
-	return c.extendUserAccess(ctx, userID, botID, days, &accountID)
+	return c.ExtendAccess(ctx, ExtendAccessInput{UserID: userID, BotID: botID, Days: days, AccountID: &accountID})
 }
 
-func (c *Client) extendUserAccess(ctx context.Context, userID, botID, days int64, accountID *int64) (*ExtendAccessResult, error) {
-	if userID <= 0 {
-		return nil, &ValidationError{Message: "user_id must be a positive integer"}
-	}
-	if botID <= 0 {
-		return nil, &ValidationError{Message: "bot_id must be a positive integer"}
-	}
-	if days <= 0 {
-		return nil, &ValidationError{Message: "days must be a positive integer"}
+// ExtendAccess - общий вид ExtendUserAccess и ExtendUserAccessForAccount с
+// ключом повтора: второй вызов с тем же ключом дни не добавляет и отдаёт
+// ответ первого. Без ключа запрос такой же, как у прежних методов.
+func (c *Client) ExtendAccess(ctx context.Context, in ExtendAccessInput) (*ExtendAccessResult, error) {
+	if err := in.validate(); err != nil {
+		return nil, err
 	}
 
 	query := map[string]string{
-		"bot_id": fmt.Sprintf("%d", botID),
-		"days":   fmt.Sprintf("%d", days),
+		"bot_id": fmt.Sprintf("%d", in.BotID),
+		"days":   fmt.Sprintf("%d", in.Days),
+	}
+	if in.IdempotencyKey != nil && *in.IdempotencyKey != "" {
+		query["idempotency_key"] = *in.IdempotencyKey
 	}
 
 	// Тело шлём только с аккаунтом: прежний вызов без тела остаётся
 	// байт-в-байт тем же запросом, который понимает и старая CRM.
 	var body any
-	if accountID != nil {
-		body = map[string]int64{"account_id": *accountID}
+	if in.AccountID != nil {
+		body = map[string]int64{"account_id": *in.AccountID}
 	}
 
 	var raw struct {
-		UserID    int64   `json:"user_id"`
-		AccountID *int64  `json:"account_id"`
-		AccessEnd *string `json:"access_end"`
+		UserID    int64            `json:"user_id"`
+		AccountID *int64           `json:"account_id"`
+		AccessEnd *string          `json:"access_end"`
+		AITokens  []AccessAITokens `json:"ai_tokens"`
 	}
 
-	if err := c.post(ctx, fmt.Sprintf("/api/users/%d/access/extend", userID), query, true, body, &raw); err != nil {
+	if err := c.post(ctx, fmt.Sprintf("/api/users/%d/access/extend", in.UserID), query, true, body, &raw); err != nil {
 		return nil, err
 	}
 
@@ -524,6 +522,7 @@ func (c *Client) extendUserAccess(ctx context.Context, userID, botID, days int64
 		UserID:    raw.UserID,
 		AccountID: raw.AccountID,
 		AccessEnd: accessEnd,
+		AITokens:  raw.AITokens,
 	}, nil
 }
 
