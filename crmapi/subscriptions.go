@@ -33,6 +33,7 @@ func (c *Client) AddAccess(ctx context.Context, input AddAccessInput) (*AddAcces
 		ActionDate *string          `json:"action_date"`
 		AccessEnd  *string          `json:"access_end"`
 		AITokens   []AccessAITokens `json:"ai_tokens"`
+		Frozen     bool             `json:"frozen"`
 	}
 
 	if err := c.post(ctx, "/api/access/add", nil, true, input, &raw); err != nil {
@@ -60,6 +61,7 @@ func (c *Client) AddAccess(ctx context.Context, input AddAccessInput) (*AddAcces
 		ActionDate: actionDate,
 		AccessEnd:  accessEnd,
 		AITokens:   raw.AITokens,
+		Frozen:     raw.Frozen,
 	}, nil
 }
 
@@ -82,6 +84,7 @@ func (c *Client) ManageAccess(ctx context.Context, input AccessManageInput) (*Ac
 		AccessEnd   *string          `json:"access_end"`
 		CrmAccessID *int64           `json:"crm_access_id"`
 		AITokens    []AccessAITokens `json:"ai_tokens"`
+		Frozen      bool             `json:"frozen"`
 	}
 
 	if err := c.post(ctx, "/api/access/manage", nil, true, input, &raw); err != nil {
@@ -103,6 +106,7 @@ func (c *Client) ManageAccess(ctx context.Context, input AccessManageInput) (*Ac
 		AccessEnd:   accessEnd,
 		CrmAccessID: raw.CrmAccessID,
 		AITokens:    raw.AITokens,
+		Frozen:      raw.Frozen,
 	}, nil
 }
 

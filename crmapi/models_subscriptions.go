@@ -186,6 +186,9 @@ type AccessManageResult struct {
 	// AITokens - что стало с остатком ИИ-токенов функций, которые снова включили
 	// днями без оплаты после конца подписки. Старая CRM поле не присылает.
 	AITokens []AccessAITokens `json:"ai_tokens,omitempty"`
+	// Frozen - доступ был на паузе и остался на ней: изменился остаток, а сам
+	// доступ откроется после снятия паузы. Старая CRM поле не присылает.
+	Frozen bool `json:"frozen,omitempty"`
 }
 
 // SubscriptionStateMaxIDs - лимит CRM на число user_id в одном вызове

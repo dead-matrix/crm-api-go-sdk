@@ -43,3 +43,29 @@ func TestAccessResults_AITokens(t *testing.T) {
 		})
 	}
 }
+
+// П-833: пауза видна во всех трёх ответах, у старой CRM её нет.
+func TestAccessResults_Frozen(t *testing.T) {
+	for field, want := range map[string]bool{`,"frozen":true`: true, `,"frozen":false`: false, "": false} {
+		server := newCRMTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+			writeSuccess(w, `{"created":true,"user_id":1,"bot_id":1,"op":"grant","action":"add"`+field+`}`)
+		})
+		client := mustNewClient(t, server.URL, server.Client())
+		ctx := context.Background()
+		added, err := client.AddAccess(ctx, AddAccessInput{UserID: 1, BotID: 1, Action: ActionAdd})
+		if err != nil {
+			t.Fatal(err)
+		}
+		managed, err := client.ManageAccess(ctx, AccessManageInput{UserID: 1, BotID: 1, Op: "grant"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		extended, err := client.ExtendAccess(ctx, ExtendAccessInput{UserID: 1, BotID: 1, Days: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if added.Frozen != want || managed.Frozen != want || extended.Frozen != want {
+			t.Fatalf("%q: frozen = %v / %v / %v", field, added.Frozen, managed.Frozen, extended.Frozen)
+		}
+	}
+}

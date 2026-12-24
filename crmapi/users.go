@@ -507,6 +507,7 @@ func (c *Client) ExtendAccess(ctx context.Context, in ExtendAccessInput) (*Exten
 		AccountID *int64           `json:"account_id"`
 		AccessEnd *string          `json:"access_end"`
 		AITokens  []AccessAITokens `json:"ai_tokens"`
+		Frozen    bool             `json:"frozen"`
 	}
 
 	if err := c.post(ctx, fmt.Sprintf("/api/users/%d/access/extend", in.UserID), query, true, body, &raw); err != nil {
@@ -523,6 +524,7 @@ func (c *Client) ExtendAccess(ctx context.Context, in ExtendAccessInput) (*Exten
 		AccountID: raw.AccountID,
 		AccessEnd: accessEnd,
 		AITokens:  raw.AITokens,
+		Frozen:    raw.Frozen,
 	}, nil
 }
 

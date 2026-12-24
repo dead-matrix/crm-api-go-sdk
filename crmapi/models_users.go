@@ -231,6 +231,8 @@ type AddAccessResult struct {
 	// AITokens - что стало с остатком ИИ-токенов функций, которые снова включили
 	// днями без оплаты после конца подписки. Старая CRM поле не присылает.
 	AITokens []AccessAITokens `json:"ai_tokens,omitempty"`
+	// Frozen - см. AccessManageResult.
+	Frozen bool `json:"frozen,omitempty"`
 }
 
 // AccessAITokens - судьба остатка ИИ-токенов одной функции. Status: returned
@@ -253,6 +255,8 @@ type ExtendAccessResult struct {
 	AccountID *int64           `json:"account_id,omitempty"`
 	AccessEnd *time.Time       `json:"access_end,omitempty"`
 	AITokens  []AccessAITokens `json:"ai_tokens,omitempty"`
+	// Frozen - см. AccessManageResult.
+	Frozen bool `json:"frozen,omitempty"`
 }
 
 type ExtendAILimitResult struct {
