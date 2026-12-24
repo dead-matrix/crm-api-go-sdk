@@ -183,6 +183,9 @@ type AccessManageResult struct {
 	Access      any        `json:"access,omitempty"`
 	AccessEnd   *time.Time `json:"access_end,omitempty"`
 	CrmAccessID *int64     `json:"crm_access_id,omitempty"`
+	// AITokens - что стало с остатком ИИ-токенов функций, которые снова включили
+	// днями без оплаты после конца подписки. Старая CRM поле не присылает.
+	AITokens []AccessAITokens `json:"ai_tokens,omitempty"`
 }
 
 // SubscriptionStateMaxIDs - лимит CRM на число user_id в одном вызове

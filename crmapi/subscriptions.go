@@ -23,15 +23,16 @@ func (c *Client) AddAccess(ctx context.Context, input AddAccessInput) (*AddAcces
 	input = input.normalized()
 
 	var raw struct {
-		Created    bool    `json:"created"`
-		Replayed   bool    `json:"replayed"`
-		ID         *int64  `json:"id"`
-		AccountID  *int64  `json:"account_id"`
-		UserID     int64   `json:"user_id"`
-		BotID      int64   `json:"bot_id"`
-		Action     string  `json:"action"`
-		ActionDate *string `json:"action_date"`
-		AccessEnd  *string `json:"access_end"`
+		Created    bool             `json:"created"`
+		Replayed   bool             `json:"replayed"`
+		ID         *int64           `json:"id"`
+		AccountID  *int64           `json:"account_id"`
+		UserID     int64            `json:"user_id"`
+		BotID      int64            `json:"bot_id"`
+		Action     string           `json:"action"`
+		ActionDate *string          `json:"action_date"`
+		AccessEnd  *string          `json:"access_end"`
+		AITokens   []AccessAITokens `json:"ai_tokens"`
 	}
 
 	if err := c.post(ctx, "/api/access/add", nil, true, input, &raw); err != nil {
@@ -58,6 +59,7 @@ func (c *Client) AddAccess(ctx context.Context, input AddAccessInput) (*AddAcces
 		Action:     raw.Action,
 		ActionDate: actionDate,
 		AccessEnd:  accessEnd,
+		AITokens:   raw.AITokens,
 	}, nil
 }
 
@@ -71,14 +73,15 @@ func (c *Client) ManageAccess(ctx context.Context, input AccessManageInput) (*Ac
 	}
 
 	var raw struct {
-		AccountID   *int64  `json:"account_id"`
-		UserID      int64   `json:"user_id"`
-		BotID       int64   `json:"bot_id"`
-		Op          string  `json:"op"`
-		Action      string  `json:"action"`
-		Access      any     `json:"access"`
-		AccessEnd   *string `json:"access_end"`
-		CrmAccessID *int64  `json:"crm_access_id"`
+		AccountID   *int64           `json:"account_id"`
+		UserID      int64            `json:"user_id"`
+		BotID       int64            `json:"bot_id"`
+		Op          string           `json:"op"`
+		Action      string           `json:"action"`
+		Access      any              `json:"access"`
+		AccessEnd   *string          `json:"access_end"`
+		CrmAccessID *int64           `json:"crm_access_id"`
+		AITokens    []AccessAITokens `json:"ai_tokens"`
 	}
 
 	if err := c.post(ctx, "/api/access/manage", nil, true, input, &raw); err != nil {
@@ -99,6 +102,7 @@ func (c *Client) ManageAccess(ctx context.Context, input AccessManageInput) (*Ac
 		Access:      raw.Access,
 		AccessEnd:   accessEnd,
 		CrmAccessID: raw.CrmAccessID,
+		AITokens:    raw.AITokens,
 	}, nil
 }
 

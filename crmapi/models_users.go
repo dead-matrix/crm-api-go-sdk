@@ -228,6 +228,20 @@ type AddAccessResult struct {
 	Action     string     `json:"action"`
 	ActionDate *time.Time `json:"action_date,omitempty"`
 	AccessEnd  *time.Time `json:"access_end,omitempty"`
+	// AITokens - что стало с остатком ИИ-токенов функций, которые снова включили
+	// днями без оплаты после конца подписки. Старая CRM поле не присылает.
+	AITokens []AccessAITokens `json:"ai_tokens,omitempty"`
+}
+
+// AccessAITokens - судьба остатка ИИ-токенов одной функции. Status: returned
+// (остаток возвращён), nothing_left (к концу доступа ничего не оставалось) или
+// unknown (остаток определить не удалось, ничего не начислено). Message готов к
+// показу сотруднику.
+type AccessAITokens struct {
+	Function string `json:"function"`
+	Status   string `json:"status"`
+	Tokens   int64  `json:"tokens"`
+	Message  string `json:"message"`
 }
 
 // ExtendAccessResult - результат ExtendUserAccess и ExtendUserAccessForAccount.
