@@ -76,6 +76,17 @@ type AiBalanceDetail struct {
 	Total   int64 `json:"total"`
 	Base    int64 `json:"base"`
 	Package int64 `json:"package"`
+	// Upcoming - начисленные порции базы, которые ещё не открылись. В Total и
+	// Base не входят. nil у CRM без этого ключа.
+	Upcoming []AIUpcomingGrant `json:"upcoming,omitempty"`
+}
+
+// AIUpcomingGrant - порция базовых токенов с датой открытия в будущем. Время
+// в RFC 3339 со смещением; ExpiresAt nil у бессрочной порции.
+type AIUpcomingGrant struct {
+	Tokens    int64   `json:"tokens"`
+	OpensAt   string  `json:"opens_at"`
+	ExpiresAt *string `json:"expires_at"`
 }
 
 type PosterAccount struct {

@@ -179,3 +179,36 @@ func TestAIUsage_ValidationWithoutHTTP(t *testing.T) {
 		}
 	}
 }
+
+// Будущая порция приходит отдельно от остатка; у старой CRM ключа нет.
+func TestAIUsageAndStatistics_UpcomingGrants(t *testing.T) {
+	const upcoming = `"upcoming":[{"tokens":50000,"opens_at":"2027-01-17T10:40:52+00:00","expires_at":null}]`
+	server := newCRMTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/profile/statistics" {
+			writeSuccess(w, `{"ai_balances_detail":{"comment":{"total":0,"base":0,"package":0,`+upcoming+`}}}`)
+			return
+		}
+		writeSuccess(w, `{"bot_id":1,"by_function":{"comment":{"balance_tokens":0,`+upcoming+`},"chatting":{"balance_tokens":0}}}`)
+	})
+	client := mustNewClient(t, server.URL, server.Client())
+
+	usage, err := client.AIUsage(context.Background(), 42)
+	if err != nil {
+		t.Fatalf("AIUsage error: %v", err)
+	}
+	stats, err := client.ProfileStatistics(context.Background(), 42)
+	if err != nil {
+		t.Fatalf("ProfileStatistics error: %v", err)
+	}
+	if usage.ByFunction["chatting"].Upcoming != nil {
+		t.Fatalf("chatting upcoming = %+v, want nil", usage.ByFunction["chatting"].Upcoming)
+	}
+	for name, got := range map[string][]AIUpcomingGrant{
+		"usage":      usage.ByFunction["comment"].Upcoming,
+		"statistics": stats.AiBalancesDetail["comment"].Upcoming,
+	} {
+		if len(got) != 1 || got[0].Tokens != 50000 || got[0].OpensAt != "2027-01-17T10:40:52+00:00" || got[0].ExpiresAt != nil {
+			t.Fatalf("%s upcoming = %+v", name, got)
+		}
+	}
+}

@@ -27,6 +27,9 @@ type AIUsageFunctionSummary struct {
 	AdminSpentUSD    float64 `json:"admin_spent_usd"`
 	AdminGenerations int64   `json:"admin_generations"`
 	KeyMode          string  `json:"key_mode,omitempty"`
+	// Upcoming - порции базы, которые откроются позже; в BalanceTokens не
+	// входят. nil у CRM без этого ключа.
+	Upcoming []AIUpcomingGrant `json:"upcoming,omitempty"`
 }
 
 // AIUsageBucket — расход за день (Date) или месяц (Month) по одной функции.
