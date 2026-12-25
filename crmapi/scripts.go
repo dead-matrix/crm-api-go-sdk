@@ -9,17 +9,20 @@ import (
 // / ScriptsCreate) on the CRM-API side; the SDK methods are deleted in
 // parallel. Quick replies now go through reply_templates.go.
 
+const maxPriceOptions = 50
+
 func (c *Client) ScriptsPrice(ctx context.Context, options []int64) ([]PriceMediaItem, error) {
 	if len(options) == 0 {
 		return nil, &ValidationError{Message: "options must contain at least one element"}
 	}
-	// Прайс принимает позиции 0..8, включая рассылку в ЛС (8).
-	if len(options) > 9 {
-		return nil, &ValidationError{Message: "options must contain at most 9 elements"}
+	// Набор карточек знает только CRM: неизвестную она отклоняет сама. Верхней
+	// границы номера здесь нет, чтобы новая карточка не требовала версии SDK.
+	if len(options) > maxPriceOptions {
+		return nil, &ValidationError{Message: "options must contain at most 50 elements"}
 	}
 	for _, opt := range options {
-		if opt < 0 || opt > 8 {
-			return nil, &ValidationError{Message: "each option must be between 0 and 8"}
+		if opt < 0 {
+			return nil, &ValidationError{Message: "each option must be non-negative"}
 		}
 	}
 
