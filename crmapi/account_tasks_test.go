@@ -19,15 +19,21 @@ const (
 	taskPageJSON     = `{"account":` + taskAccountJSON + `,"asOf":"2026-12-27T09:30:00Z","items":[` + taskActivityJSON + `],"hasMore":false}`
 )
 
-func accountTasksClient(t *testing.T, path, body string, status int, response string) *Client {
+func accountTasksClient(t *testing.T, path, body string, status int, response string, wantMembership ...string) *Client {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/staff/123/auth" {
+			if r.Header.Values("X-Task-Membership") != nil {
+				t.Error("membership header sent during authentication")
+			}
 			fmt.Fprintf(w, `{"status":"success","data":{"token":"test","expires_at":"%s"}}`, time.Now().Add(time.Hour).Format(time.RFC3339))
 			return
 		}
 		if r.URL.RequestURI() != path || r.Header.Get("Authorization") != "Bearer test" || r.Header.Get("X-Staff-ID") != "123" {
 			t.Errorf("unexpected CRM request for %s", path)
+		}
+		if got := r.Header.Values("X-Task-Membership"); !reflect.DeepEqual(got, wantMembership) {
+			t.Errorf("X-Task-Membership = %q, want %q", got, wantMembership)
 		}
 		if body == "" {
 			if r.Method != http.MethodGet || r.ContentLength != 0 {
@@ -138,6 +144,7 @@ func TestSearchTaskAccountsPages(t *testing.T) {
 func TestGetAccountActivity(t *testing.T) {
 	for name, data := range map[string]string{
 		"valid":         taskPageJSON,
+		"membership":    strings.Replace(taskPageJSON, "dropped", "in_task", 1),
 		"foreign":       strings.Replace(taskPageJSON, `"18"`, `"19"`, 1),
 		"missingReason": strings.Replace(taskPageJSON, `"Пауза"`, "null", 1),
 		"missingTitle":  strings.Replace(taskPageJSON, `"title":null,`, "", 1),
@@ -153,6 +160,35 @@ func TestGetAccountActivity(t *testing.T) {
 					t.Fatal(err)
 				}
 				assertAccountTasksJSON(t, page, data)
+			} else if err == nil || page != nil {
+				t.Error("accepted invalid account activity page")
+			}
+		})
+	}
+}
+
+func TestGetAccountActivityWithMembership(t *testing.T) {
+	membership := strings.Replace(taskPageJSON, "dropped", "in_task", 1)
+	for _, tc := range []struct {
+		name, data string
+		valid      bool
+	}{
+		{"legacyCRM", taskPageJSON, true},
+		{"membership", membership, true},
+		{"missingReason", strings.Replace(membership, `,"reason":"Пауза"`, "", 1), false},
+		{"nullReason", strings.Replace(membership, `"Пауза"`, "null", 1), false},
+		{"emptyReason", strings.Replace(membership, "Пауза", "", 1), false},
+		{"blankReason", strings.Replace(membership, "Пауза", "  ", 1), false},
+		{"unsupported", strings.Replace(membership, "in_task", "future", 1), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := accountTasksClient(t, "/api/accounts/task-activity", activityBody, 200, `{"status":"success","data":`+tc.data+`}`, "1")
+			page, err := client.GetAccountActivityWithMembership(context.Background(), 7, false, "18", 10, 10)
+			if tc.valid {
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertAccountTasksJSON(t, page, tc.data)
 			} else if err == nil || page != nil {
 				t.Error("accepted invalid account activity page")
 			}

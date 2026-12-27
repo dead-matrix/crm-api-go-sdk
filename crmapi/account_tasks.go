@@ -118,7 +118,7 @@ func (a *TaskAccount) decode(raw json.RawMessage, includePhone bool) bool {
 	return false
 }
 
-func (a *AccountTaskActivity) decode(raw json.RawMessage) bool {
+func (a *AccountTaskActivity) decode(raw json.RawMessage, includeMembership bool) bool {
 	if !decodeAccountTaskRow(raw, a, "title", "reason") || strings.TrimSpace(a.TaskType) == "" ||
 		strings.TrimSpace(a.Tool) == "" || a.TaskID < 1 || a.TaskID > 1<<53-1 {
 		return false
@@ -129,7 +129,10 @@ func (a *AccountTaskActivity) decode(raw json.RawMessage) bool {
 	switch a.Activity {
 	case "working", "unknown":
 		return true
-	case "dropped", "assigned":
+	case "dropped", "assigned", "in_task":
+		if a.Activity == "in_task" && !includeMembership {
+			return false
+		}
 		return a.Reason != nil && strings.TrimSpace(*a.Reason) != ""
 	}
 	return false
@@ -157,12 +160,25 @@ func (c *Client) SearchTaskAccounts(ctx context.Context, userID int64, includePh
 }
 
 func (c *Client) GetAccountActivity(ctx context.Context, userID int64, includePhone bool, accountID string, offset, limit int) (*AccountActivityPage, error) {
+	return c.getAccountActivity(ctx, userID, includePhone, accountID, offset, limit, false)
+}
+
+// GetAccountActivityWithMembership also accepts in_task entries when supported by the CRM.
+func (c *Client) GetAccountActivityWithMembership(ctx context.Context, userID int64, includePhone bool, accountID string, offset, limit int) (*AccountActivityPage, error) {
+	return c.getAccountActivity(ctx, userID, includePhone, accountID, offset, limit, true)
+}
+
+func (c *Client) getAccountActivity(ctx context.Context, userID int64, includePhone bool, accountID string, offset, limit int, includeMembership bool) (*AccountActivityPage, error) {
 	if userID <= 0 || !validTaskAccountID(accountID) || offset < 0 || limit < 1 || limit > 10 {
 		return nil, &ValidationError{Message: "invalid account activity parameters"}
 	}
 	req := accountTasksRequest{UserID: userID, BotID: 1, IncludePhone: includePhone, AccountID: accountID, Offset: offset, Limit: limit}
+	var headers map[string]string
+	if includeMembership {
+		headers = map[string]string{"X-Task-Membership": "1"}
+	}
 	var out accountTasksResponse
-	if err := c.post(ctx, "/api/accounts/task-activity", nil, true, req, &out); err != nil {
+	if err := c.doJSON(ctx, http.MethodPost, c.baseURL+"/api/accounts/task-activity", headers, nil, true, req, &out); err != nil {
 		return nil, err
 	}
 	var account TaskAccount
@@ -172,7 +188,7 @@ func (c *Client) GetAccountActivity(ctx context.Context, userID int64, includePh
 	}
 	page := AccountActivityPage{Account: account, AsOf: out.AsOf, Items: make([]AccountTaskActivity, len(out.Items)), HasMore: *out.HasMore}
 	for i, raw := range out.Items {
-		if !page.Items[i].decode(raw) {
+		if !page.Items[i].decode(raw, includeMembership) {
 			return nil, &HTTPError{Message: "invalid account task activity"}
 		}
 	}
