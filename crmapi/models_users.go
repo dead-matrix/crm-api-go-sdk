@@ -228,14 +228,35 @@ type AddAccessResult struct {
 	Action     string     `json:"action"`
 	ActionDate *time.Time `json:"action_date,omitempty"`
 	AccessEnd  *time.Time `json:"access_end,omitempty"`
+	// AITokens - что стало с остатком ИИ-токенов функций, которые снова включили
+	// днями без оплаты после конца подписки. Старая CRM поле не присылает.
+	AITokens []AccessAITokens `json:"ai_tokens,omitempty"`
+	// Frozen - см. AccessManageResult.
+	Frozen bool `json:"frozen,omitempty"`
 }
 
-// ExtendAccessResult - результат ExtendUserAccess и ExtendUserAccessForAccount.
+// AccessAITokens - судьба остатка ИИ-токенов одной функции. Status: returned
+// (остаток возвращён), nothing_left (к концу доступа ничего не оставалось) или
+// unknown (остаток определить не удалось, ничего не начислено). Message готов к
+// показу сотруднику.
+type AccessAITokens struct {
+	Function string `json:"function"`
+	Status   string `json:"status"`
+	Tokens   int64  `json:"tokens"`
+	Message  string `json:"message"`
+}
+
+// ExtendAccessResult - результат ExtendAccess, ExtendUserAccess и
+// ExtendUserAccessForAccount.
 // AccountID - аккаунт, чей доступ продлён (nil у старой CRM без этого ключа).
+// AITokens - судьба остатка ИИ-токенов, nil у CRM без этого поля.
 type ExtendAccessResult struct {
-	UserID    int64      `json:"user_id"`
-	AccountID *int64     `json:"account_id,omitempty"`
-	AccessEnd *time.Time `json:"access_end,omitempty"`
+	UserID    int64            `json:"user_id"`
+	AccountID *int64           `json:"account_id,omitempty"`
+	AccessEnd *time.Time       `json:"access_end,omitempty"`
+	AITokens  []AccessAITokens `json:"ai_tokens,omitempty"`
+	// Frozen - см. AccessManageResult.
+	Frozen bool `json:"frozen,omitempty"`
 }
 
 type ExtendAILimitResult struct {
