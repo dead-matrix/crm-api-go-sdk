@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Client is a reusable, concurrency-safe CRM API client.
@@ -258,8 +259,8 @@ func (c *Client) getFileTail(ctx context.Context, path string, query map[string]
 	}
 }
 
-// readTail keeps at most limit last bytes, starting at a whole line, without
-// holding the whole body in memory. A limit of 0 reads everything.
+// readTail keeps at most limit last bytes, starting at a whole line (or at a
+// whole character when a single line is longer), without holding the whole body in memory. A limit of 0 reads everything.
 func readTail(r io.Reader, limit int) ([]byte, bool, error) {
 	if limit <= 0 {
 		content, err := io.ReadAll(r)
@@ -287,8 +288,14 @@ func readTail(r io.Reader, limit int) ([]byte, bool, error) {
 		truncated = true
 	}
 	if truncated {
-		if i := bytes.IndexByte(buf, '\n'); i >= 0 {
+		if i := bytes.IndexByte(buf, '\n'); i >= 0 && i+1 < len(buf) {
 			buf = buf[i+1:]
+		} else {
+			// One line longer than the limit: keep its end, drop the bytes of a
+			// character cut in half.
+			for i := 0; i < utf8.UTFMax-1 && len(buf) > 0 && !utf8.RuneStart(buf[0]); i++ {
+				buf = buf[1:]
+			}
 		}
 	}
 	return buf, truncated, nil
