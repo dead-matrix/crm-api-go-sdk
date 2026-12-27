@@ -175,13 +175,20 @@ func (c *Client) delete(ctx context.Context, path string, query map[string]strin
 }
 
 func (c *Client) getFile(ctx context.Context, path string, query map[string]string, needAuth bool) ([]byte, http.Header, error) {
+	content, _, headers, err := c.getFileTail(ctx, path, query, needAuth, nil)
+	return content, headers, err
+}
+
+// getFileTail is getFile that may keep only the end of the body: tailLimit
+// looks at the response headers and returns the limit in bytes, 0 means all.
+func (c *Client) getFileTail(ctx context.Context, path string, query map[string]string, needAuth bool, tailLimit func(http.Header) int) (content []byte, truncated bool, header http.Header, err error) {
 	headers := map[string]string{
 		"User-Agent": c.userAgent,
 	}
 	if needAuth {
 		token, err := c.ensureJWT(ctx)
 		if err != nil {
-			return nil, nil, err
+			return nil, false, nil, err
 		}
 		headers["Authorization"] = "Bearer " + token
 		headers["X-Staff-ID"] = fmt.Sprintf("%d", c.staffID)
@@ -191,7 +198,7 @@ func (c *Client) getFile(ctx context.Context, path string, query map[string]stri
 
 	resp, err := c.doRequestWithRetry(ctx, http.MethodGet, fullURL, headers, query, nil)
 	if err != nil {
-		return nil, nil, &HTTPError{
+		return nil, false, nil, &HTTPError{
 			Message: "file request failed",
 			Cause:   err,
 		}
@@ -201,14 +208,14 @@ func (c *Client) getFile(ctx context.Context, path string, query map[string]stri
 	if resp.StatusCode == http.StatusUnauthorized && needAuth {
 		token, refreshErr := c.refreshJWT(ctx)
 		if refreshErr != nil {
-			return nil, nil, refreshErr
+			return nil, false, nil, refreshErr
 		}
 
 		headers["Authorization"] = "Bearer " + token
 
 		resp, err = c.doRequestWithRetry(ctx, http.MethodGet, fullURL, headers, query, nil)
 		if err != nil {
-			return nil, nil, &HTTPError{
+			return nil, false, nil, &HTTPError{
 				Message: "file request retry after auth refresh failed",
 				Cause:   err,
 			}
@@ -217,20 +224,24 @@ func (c *Client) getFile(ctx context.Context, path string, query map[string]stri
 	}
 
 	if resp.StatusCode == http.StatusOK {
-		content, err := io.ReadAll(resp.Body)
+		limit := 0
+		if tailLimit != nil {
+			limit = tailLimit(resp.Header)
+		}
+		content, truncated, err := readTail(resp.Body, limit)
 		if err != nil {
-			return nil, nil, &HTTPError{
+			return nil, false, nil, &HTTPError{
 				Message: "failed to read file response body",
 				Status:  resp.StatusCode,
 				Cause:   err,
 			}
 		}
-		return content, resp.Header.Clone(), nil
+		return content, truncated, resp.Header.Clone(), nil
 	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, nil, &HTTPError{
+		return nil, false, nil, &HTTPError{
 			Message: "failed to read error response body",
 			Status:  resp.StatusCode,
 			Cause:   err,
@@ -238,13 +249,49 @@ func (c *Client) getFile(ctx context.Context, path string, query map[string]stri
 	}
 
 	if err := c.decodeEnvelope(resp.StatusCode, body, nil); err != nil {
-		return nil, nil, err
+		return nil, false, nil, err
 	}
 
-	return nil, nil, &HTTPError{
+	return nil, false, nil, &HTTPError{
 		Message: "unexpected non-200 response without valid API error envelope",
 		Status:  resp.StatusCode,
 	}
+}
+
+// readTail keeps at most limit last bytes, starting at a whole line, without
+// holding the whole body in memory. A limit of 0 reads everything.
+func readTail(r io.Reader, limit int) ([]byte, bool, error) {
+	if limit <= 0 {
+		content, err := io.ReadAll(r)
+		return content, false, err
+	}
+	var buf []byte
+	truncated := false
+	chunk := make([]byte, 32*1024)
+	for {
+		n, err := r.Read(chunk)
+		buf = append(buf, chunk[:n]...)
+		if len(buf) > 2*limit {
+			buf = append(buf[:0], buf[len(buf)-limit:]...)
+			truncated = true
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, false, err
+		}
+	}
+	if len(buf) > limit {
+		buf = buf[len(buf)-limit:]
+		truncated = true
+	}
+	if truncated {
+		if i := bytes.IndexByte(buf, '\n'); i >= 0 {
+			buf = buf[i+1:]
+		}
+	}
+	return buf, truncated, nil
 }
 
 func (c *Client) doJSON(

@@ -16,6 +16,10 @@ type TaskInfoResult struct {
 type TaskLogResult struct {
 	Filename *string `json:"filename,omitempty"`
 	Content  []byte  `json:"content"`
+	// Incomplete: the task is still running or paused, the log will grow.
+	Incomplete bool `json:"incomplete,omitempty"`
+	// Truncated: only the last lines of an incomplete log are in Content.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 type ActiveTasksResult struct {

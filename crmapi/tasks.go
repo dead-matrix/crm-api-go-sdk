@@ -3,6 +3,7 @@ package crmapi
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/dead-matrix/crm-api-go-sdk/crmapi/internal/utils"
@@ -143,6 +144,14 @@ func (c *Client) TasksInfo(ctx context.Context, userID int64, botID int64, taskT
 	}, nil
 }
 
+const (
+	taskLogCompleteHeader = "X-Task-Log-Complete"
+	liveTaskLogLimit      = 1 << 20
+)
+
+// TasksLog returns the log of a task. The log of an unfinished task is returned
+// as far as the worker has uploaded it, its last liveTaskLogLimit bytes; when
+// nothing is uploaded yet the CRM answers 409. A finished log comes whole.
 func (c *Client) TasksLog(ctx context.Context, userID int64, taskType string, taskID int64, botID int64) (*TaskLogResult, error) {
 	if userID <= 0 {
 		return nil, &ValidationError{Message: "user_id must be a positive integer"}
@@ -164,9 +173,16 @@ func (c *Client) TasksLog(ctx context.Context, userID int64, taskType string, ta
 		"task_type": taskType,
 		"task_id":   fmt.Sprintf("%d", taskID),
 		"bot_id":    fmt.Sprintf("%d", botID),
+		// Older CRM versions ignore it.
+		"allow_running": "true",
 	}
 
-	content, headers, err := c.getFile(ctx, "/api/tasks/log", query, true)
+	content, truncated, headers, err := c.getFileTail(ctx, "/api/tasks/log", query, true, func(h http.Header) int {
+		if h.Get(taskLogCompleteHeader) == "0" {
+			return liveTaskLogLimit
+		}
+		return 0
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +194,9 @@ func (c *Client) TasksLog(ctx context.Context, userID int64, taskType string, ta
 	}
 
 	return &TaskLogResult{
-		Filename: filenamePtr,
-		Content:  content,
+		Filename:   filenamePtr,
+		Content:    content,
+		Incomplete: headers.Get(taskLogCompleteHeader) == "0",
+		Truncated:  truncated,
 	}, nil
 }
