@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestTasksLogOfUnfinishedTask(t *testing.T) {
@@ -52,6 +53,24 @@ func TestTasksLogOfUnfinishedTask(t *testing.T) {
 		if c.truncated && (len(res.Content) > liveTaskLogLimit || len(res.Content)%len(line) != 0 ||
 			!bytes.HasSuffix([]byte(c.body), res.Content)) {
 			t.Errorf("%s: %d байт, не целые последние строки", c.name, len(res.Content))
+		}
+	}
+}
+
+func TestReadTailLongLine(t *testing.T) {
+	// 1 048 579 bytes: the limit falls inside a character.
+	long := strings.Repeat("я", (liveTaskLogLimit+2)/2) + "x"
+	for name, body := range map[string]string{
+		"без переноса":            long,
+		"перенос в конце":         long[:len(long)-1] + "\n",
+		"строка больше 2 лимитов": strings.Repeat("я", 3*liveTaskLogLimit/2) + "x\n",
+	} {
+		got, truncated, err := readTail(strings.NewReader(body), liveTaskLogLimit)
+		if err != nil || !truncated {
+			t.Fatalf("%s: truncated %v, %v", name, truncated, err)
+		}
+		if !utf8.Valid(got) || len(got) < liveTaskLogLimit-4 || len(got) > liveTaskLogLimit || !strings.HasSuffix(body, string(got)) {
+			t.Errorf("%s: %d байт, utf8 %v", name, len(got), utf8.Valid(got))
 		}
 	}
 }
