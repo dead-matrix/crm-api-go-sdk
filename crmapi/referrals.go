@@ -264,20 +264,29 @@ func (c *Client) ReferralsWithdrawRequest(ctx context.Context, userID int64, met
 // приходят успешным ответом со Status "already_settled" и "not_found", см.
 // WithdrawSettleResult. Проверяйте Status, прежде чем считать вывод проведённым.
 func (c *Client) ReferralsWithdrawSettle(ctx context.Context, userID int64, amountMinor int64, method string, withdrawalID *int64) (*WithdrawSettleResult, error) {
-	if userID <= 0 {
-		return nil, &ValidationError{Message: "user_id must be a positive integer"}
-	}
-	if amountMinor <= 0 {
-		return nil, &ValidationError{Message: "amount_minor must be a positive integer (USD cents)"}
-	}
-	m := strings.ToLower(strings.TrimSpace(method))
-	if !withdrawMethods[m] {
-		return nil, &ValidationError{Message: "method must be 'wallet' or 'subscription'"}
+	return c.WithdrawSettle(ctx, WithdrawSettleInput{
+		UserID: userID, AmountMinor: amountMinor, Method: method, WithdrawalID: withdrawalID,
+	})
+}
+
+// WithdrawSettle - ReferralsWithdrawSettle с ключом повтора: второй вызов с тем
+// же ключом не списывает и отдаёт ответ первого с Replayed == true. Без ключа
+// запрос байт-в-байт прежний.
+func (c *Client) WithdrawSettle(ctx context.Context, in WithdrawSettleInput) (*WithdrawSettleResult, error) {
+	if err := in.validate(); err != nil {
+		return nil, err
 	}
 
-	body := map[string]any{"user_id": userID, "amount_minor": amountMinor, "method": m}
-	if withdrawalID != nil {
-		body["withdrawal_id"] = *withdrawalID
+	body := map[string]any{
+		"user_id":      in.UserID,
+		"amount_minor": in.AmountMinor,
+		"method":       strings.ToLower(strings.TrimSpace(in.Method)),
+	}
+	if in.WithdrawalID != nil {
+		body["withdrawal_id"] = *in.WithdrawalID
+	}
+	if in.IdempotencyKey != nil && *in.IdempotencyKey != "" {
+		body["idempotency_key"] = *in.IdempotencyKey
 	}
 
 	var raw struct {
@@ -287,6 +296,7 @@ func (c *Client) ReferralsWithdrawSettle(ctx context.Context, userID int64, amou
 		AvailableAfterUSD float64 `json:"available_after_usd"`
 		Method            string  `json:"method"`
 		CurrentStatus     *string `json:"current_status"`
+		Replayed          *bool   `json:"replayed"`
 	}
 
 	if err := c.post(ctx, "/api/referrals/withdraw/settle", nil, true, body, &raw); err != nil {
@@ -300,5 +310,6 @@ func (c *Client) ReferralsWithdrawSettle(ctx context.Context, userID int64, amou
 		AvailableAfterUSD: raw.AvailableAfterUSD,
 		Method:            raw.Method,
 		CurrentStatus:     raw.CurrentStatus,
+		Replayed:          raw.Replayed,
 	}, nil
 }

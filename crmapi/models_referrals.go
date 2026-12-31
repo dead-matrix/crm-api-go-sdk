@@ -1,6 +1,10 @@
 package crmapi
 
-import "time"
+import (
+	"strings"
+	"time"
+	"unicode/utf8"
+)
 
 type ReferreePayment struct {
 	Date          *time.Time `json:"date,omitempty"`
@@ -143,4 +147,41 @@ type WithdrawSettleResult struct {
 	Method            string  `json:"method"`
 	// CurrentStatus приходит только при Status == "already_settled".
 	CurrentStatus *string `json:"current_status,omitempty"`
+	// Replayed: true - ответ прежнего проведения по тому же IdempotencyKey,
+	// второго списания нет; false - списано сейчас. nil - деньги не двигались
+	// или CRM старая и ключа не знает: при Status == "settled" это значит, что
+	// от повтора ключ не защищает.
+	Replayed *bool `json:"replayed,omitempty"`
+}
+
+// WithdrawSettleInput - проведение вывода, см. Client.WithdrawSettle.
+type WithdrawSettleInput struct {
+	UserID int64
+	// AmountMinor - сумма в USD-центах, можно часть остатка.
+	AmountMinor int64
+	// Method: "wallet" | "subscription".
+	Method string
+	// WithdrawalID - закрыть конкретную заявку; nil - открытую заявку клиента
+	// либо записать вывод без заявки.
+	WithdrawalID *int64
+	// IdempotencyKey - ключ одного намерения сотрудника (до 64 символов).
+	// Хранить до известного результата и слать с теми же данными: с другой
+	// суммой, методом, заявкой или сотрудником CRM ответит 409.
+	IdempotencyKey *string
+}
+
+func (in WithdrawSettleInput) validate() error {
+	if in.UserID <= 0 {
+		return &ValidationError{Message: "user_id must be a positive integer"}
+	}
+	if in.AmountMinor <= 0 {
+		return &ValidationError{Message: "amount_minor must be a positive integer (USD cents)"}
+	}
+	if !withdrawMethods[strings.ToLower(strings.TrimSpace(in.Method))] {
+		return &ValidationError{Message: "method must be 'wallet' or 'subscription'"}
+	}
+	if in.IdempotencyKey != nil && utf8.RuneCountInString(*in.IdempotencyKey) > accessIdempotencyKeyMaxLen {
+		return &ValidationError{Message: "idempotency_key must be at most 64 characters"}
+	}
+	return nil
 }
