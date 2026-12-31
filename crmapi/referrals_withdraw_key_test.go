@@ -48,9 +48,10 @@ func TestWithdrawSettleSendsKeyAndReadsReplayed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var bodies []map[string]any
 			client := settleServer(t, http.StatusOK, settledReply(tc.extra), &bodies)
-			key, id := "intent-1", int64(7)
+			key, id, seen := "intent-1", int64(7), int64(3500)
 			res, err := client.WithdrawSettle(context.Background(), WithdrawSettleInput{
 				UserID: 42, AmountMinor: 3000, Method: " Wallet ", WithdrawalID: &id, IdempotencyKey: &key,
+				ExpectedAvailableMinor: &seen,
 			})
 			if err != nil {
 				t.Fatalf("WithdrawSettle() error = %v", err)
@@ -60,7 +61,7 @@ func TestWithdrawSettleSendsKeyAndReadsReplayed(t *testing.T) {
 			}
 			want := []map[string]any{{
 				"user_id": 42.0, "amount_minor": 3000.0, "method": "wallet",
-				"withdrawal_id": 7.0, "idempotency_key": "intent-1",
+				"withdrawal_id": 7.0, "idempotency_key": "intent-1", "expected_available_minor": 3500.0,
 			}}
 			if !reflect.DeepEqual(bodies, want) {
 				t.Fatalf("bodies = %v, want %v", bodies, want)
@@ -81,16 +82,21 @@ func TestReferralsWithdrawSettleBodyHasNoKey(t *testing.T) {
 	}
 }
 
-func TestWithdrawSettleRefusesLongKeyLocally(t *testing.T) {
-	var bodies []map[string]any
-	client := settleServer(t, http.StatusOK, settledReply(""), &bodies)
-	key := strings.Repeat("к", 65)
-	_, err := client.WithdrawSettle(context.Background(), WithdrawSettleInput{
-		UserID: 42, AmountMinor: 3000, Method: "wallet", IdempotencyKey: &key,
-	})
-	var invalid *ValidationError
-	if !errors.As(err, &invalid) || len(bodies) != 0 {
-		t.Fatalf("err = %v, запросов %d; нужна ValidationError без запроса", err, len(bodies))
+func TestWithdrawSettleRefusesBadInputLocally(t *testing.T) {
+	key, seen := strings.Repeat("к", 65), int64(-1)
+	for name, in := range map[string]WithdrawSettleInput{
+		"длинный ключ":          {UserID: 42, AmountMinor: 3000, Method: "wallet", IdempotencyKey: &key},
+		"отрицательный остаток": {UserID: 42, AmountMinor: 3000, Method: "wallet", ExpectedAvailableMinor: &seen},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var bodies []map[string]any
+			client := settleServer(t, http.StatusOK, settledReply(""), &bodies)
+			_, err := client.WithdrawSettle(context.Background(), in)
+			var invalid *ValidationError
+			if !errors.As(err, &invalid) || len(bodies) != 0 {
+				t.Fatalf("err = %v, запросов %d; нужна ValidationError без запроса", err, len(bodies))
+			}
+		})
 	}
 }
 

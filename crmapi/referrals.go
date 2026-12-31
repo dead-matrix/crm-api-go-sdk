@@ -288,6 +288,9 @@ func (c *Client) WithdrawSettle(ctx context.Context, in WithdrawSettleInput) (*W
 	if in.IdempotencyKey != nil && *in.IdempotencyKey != "" {
 		body["idempotency_key"] = *in.IdempotencyKey
 	}
+	if in.ExpectedAvailableMinor != nil {
+		body["expected_available_minor"] = *in.ExpectedAvailableMinor
+	}
 
 	var raw struct {
 		Status            string  `json:"status"`

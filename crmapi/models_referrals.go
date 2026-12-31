@@ -168,6 +168,10 @@ type WithdrawSettleInput struct {
 	// Хранить до известного результата и слать с теми же данными: с другой
 	// суммой, методом, заявкой или сотрудником CRM ответит 409.
 	IdempotencyKey *string
+	// ExpectedAvailableMinor - остаток с экрана сотрудника, USD-центы. Если в CRM
+	// он уже другой, придёт 409 и ничего не спишется. Повтор прежнего ключа
+	// остаток не сверяет. nil - не сверять.
+	ExpectedAvailableMinor *int64
 }
 
 func (in WithdrawSettleInput) validate() error {
@@ -182,6 +186,9 @@ func (in WithdrawSettleInput) validate() error {
 	}
 	if in.IdempotencyKey != nil && utf8.RuneCountInString(*in.IdempotencyKey) > accessIdempotencyKeyMaxLen {
 		return &ValidationError{Message: "idempotency_key must be at most 64 characters"}
+	}
+	if in.ExpectedAvailableMinor != nil && *in.ExpectedAvailableMinor < 0 {
+		return &ValidationError{Message: "expected_available_minor must not be negative (USD cents)"}
 	}
 	return nil
 }
